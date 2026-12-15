@@ -7,7 +7,8 @@ name: Publish to npm
 # (publish.yml) as a trusted publisher. Provenance is attached automatically.
 #
 # Run it by hand (Actions → Publish to npm → Run workflow) for a dry run:
-# install, typecheck, test, build, and `npm publish --dry-run`.
+# install, typecheck, test, build, and `npm pack --dry-run` (lists the
+# tarball; `npm publish --dry-run` refuses versions already on npm).
 
 on:
   release:
@@ -93,7 +94,7 @@ jobs:
           args=(--access public --ignore-scripts)
           if [ "$PRERELEASE" = "true" ]; then args+=(--tag next); fi
           if [ "$DRY_RUN" = "true" ]; then
-            npm publish --dry-run "${args[@]}"
+            npm pack --dry-run --ignore-scripts
           else
             npm publish --provenance "${args[@]}"
           fi
