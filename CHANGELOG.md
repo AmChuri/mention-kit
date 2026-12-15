@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-15
+
+### Security
+
+- **Paste and drop no longer insert foreign HTML.** Before, pasted or dropped HTML went straight into the editor: a `<span data-mention-id="…">` from another page became a real mention of any id under any display name, and pasted `<img>` tags made network requests. The editor now handles `paste` and `drop` itself and inserts plain text. Copy/cut write `text/plain` plus an internal `application/x-mention-kit+json` payload; pasting it restores chips only for items the editor already knows (shown as suggestions, inserted, set via `setNodes` / `value` / `defaultValue`, or in static `users` / `items` arrays), with name, color, and avatar taken from the known item. Unknown ids paste as text.
+- **Regular-expression denial of service in color validation.** The `rgb()` / `hsl()` check had overlapping quantifiers: a 40,000-character color string blocked the main thread for about 4 seconds. The check is now linear-time and capped at 64 characters.
+- **CSS injection in the suggestion dropdown.** Item and trigger `color` values were written to `style.cssText` without validation (for example `red;background-image:url(…)`). They are now validated like chip colors.
+- **`palette` entries are validated** before use in chips and in `renderCommentMessageToHTML`, and the HTML renderer escapes colors too.
+- **Avatar URLs** are loaded only for `http(s):`, `data:image/`, `blob:`, or relative URLs; other values show initials.
+
+### Changed
+
+- Dragging content out of the editor is disabled (copy/cut + paste covers it safely).
+- Color validation also accepts `var(--name)` and the space/slash syntax `rgb(1 2 3 / 50%)`.
+- **Smaller install and no duplicated core.** The ESM and CJS builds share one core chunk between `.`, `./react`, and `./vue`, so importing from two entry points no longer bundles the editor twice. The npm package no longer ships `media/` (the packed tarball drops from 743 kB to 149 kB).
+- Dev toolchain: Vitest 4, happy-dom 21, Vue 3.5.47; removed the unused `@testing-library/vue`. `yarn audit` reports 0 advisories (was 66, all in dev dependencies — the runtime has no dependencies). Demo site: Vite 8.
+
+### Docs
+
+- **LLM-ready docs:** `llms.txt` and `llms-full.txt` (also shipped in the npm package and served on the demo site), `AGENTS.md` for coding agents, `SECURITY.md`, and JSDoc `@example`s on the public API.
+- README: fixed the Persistence section (store `serializeToPersist`, not markdown), added `serializeToPersist` / `parsePersist`, completed the React / Vue props, emits, and ref tables, fixed the Vue `:ref` examples, and added Security and "Using with AI assistants" sections.
+- Blog post: "Add @mentions to React or Vue without a rich-text framework" on the demo site.
+- 48 new tests (213 total).
+
 ## [0.5.0] - 2026-07-04
 
 ### Added

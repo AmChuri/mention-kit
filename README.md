@@ -1,7 +1,7 @@
 # mention-kit
 
 <p align="center">
-  <img src="media/banner.svg" alt="mention-kit — headless mention editor" width="100%" />
+  <img src="https://raw.githubusercontent.com/amchuri/mention-kit/main/media/banner.svg" alt="mention-kit — headless mention editor" width="100%" />
 </p>
 
 <p align="center">
@@ -21,6 +21,8 @@
 ## See it in action
 
 **▶ [Live demo](https://amchuri.github.io/mention-kit/)** — interactive React + Vue examples: multiple triggers, async search, creatable tags, hovercards, themes, and a rendered preview of each submitted comment.
+
+**✎ [Blog: How to add @mentions to React or Vue without a rich-text framework](https://amchuri.github.io/mention-kit/blog/headless-mention-editor/)** — storage format, safe rendering, and why paste handling matters.
 
 <!--
   DEMO MEDIA (drop-in — recorded GIFs render here once added; nothing breaks until then).
@@ -75,6 +77,22 @@ yarn add @cursortag/mention-kit react
 
 # Vue
 yarn add @cursortag/mention-kit vue
+```
+
+---
+
+## Using with AI assistants
+
+mention-kit ships LLM-friendly docs so coding assistants (Claude, Copilot, Cursor, ChatGPT) generate correct code:
+
+- [`llms.txt`](https://raw.githubusercontent.com/amchuri/mention-kit/main/llms.txt) — short index ([llmstxt.org](https://llmstxt.org) format)
+- [`llms-full.txt`](https://raw.githubusercontent.com/amchuri/mention-kit/main/llms-full.txt) — the full API, recipes, and correct-vs-wrong rules in one file
+- Installed copy: `node_modules/@cursortag/mention-kit/llms-full.txt`
+
+Paste this into your assistant:
+
+```text
+Read node_modules/@cursortag/mention-kit/llms-full.txt and follow its "Rules for AI assistants" when you write code that uses mention-kit.
 ```
 
 ---
@@ -158,11 +176,12 @@ onChange?: (text: string, meta: EditorCallbackMeta) => void;
 onSubmit?: (text: string, meta: EditorCallbackMeta) => void;
 ```
 
-| Argument              | Type            | Description                                          |
-| --------------------- | --------------- | ---------------------------------------------------- |
-| `text`                | `string`        | Plain text with mentions as `@displayName`           |
-| `meta.nodes`          | `EditorNode[]`  | Full structured document (for storage/serialization) |
-| `meta.mentionedUsers` | `MentionUser[]` | De-duplicated list of mentioned users                |
+| Argument                | Type            | Description                                                   |
+| ----------------------- | --------------- | ------------------------------------------------------------- |
+| `text`                  | `string`        | Plain text with mentions as `@displayName`                    |
+| `meta.nodes`            | `EditorNode[]`  | Full structured document (for storage/serialization)          |
+| `meta.mentionedUsers`   | `MentionUser[]` | De-duplicated list of mentioned users                         |
+| `meta.mentionedUserIds` | `string[]`      | De-duplicated mentioned ids (`mentionedUsers.map(u => u.id)`) |
 
 **Simple usage** — just use `text`:
 
@@ -173,10 +192,9 @@ onSubmit={(text) => saveComment(text)}
 **Power-user usage** — destructure `meta` when needed:
 
 ```tsx
-onSubmit={(text, { nodes, mentionedUsers }) => {
-  saveComment(text);
-  notifyUsers(mentionedUsers.map(u => u.id));
-  storeNodes(nodes); // for re-rendering later
+onSubmit={(text, { nodes, mentionedUserIds }) => {
+  saveComment(serializeToPersist(nodes)); // "Hi @{u1}" — see Persistence
+  notifyUsers(mentionedUserIds);
 }}
 ```
 
@@ -216,19 +234,26 @@ function CommentBox() {
 
 **Props**
 
-| Prop             | Type                              | Description                       |
-| ---------------- | --------------------------------- | --------------------------------- |
-| `users`          | `MentionUser[]`                   | List of mentionable users         |
-| `placeholder`    | `string`                          | Placeholder text                  |
-| `onSubmit`       | `(text, meta) => void`            | Called on `Enter`                 |
-| `onChange`       | `(text, meta) => void`            | Called on every edit              |
-| `disabled`       | `boolean`                         | Disables editing                  |
-| `maxSuggestions` | `number`                          | Max dropdown items (default `8`)  |
-| `palette`        | `string[]`                        | Fallback colors for user chips    |
-| `defaultNodes`   | `EditorNode[]`                    | Initial content                   |
-| `className`      | `string`                          | CSS class on the container div    |
-| `style`          | `CSSProperties`                   | Inline style on the container div |
-| `renderUser`     | `(user, selected) => HTMLElement` | Custom dropdown row renderer      |
+| Prop              | Type                               | Description                                             |
+| ----------------- | ---------------------------------- | ------------------------------------------------------- |
+| `users`           | `MentionUser[]`                    | List of mentionable users                               |
+| `placeholder`     | `string`                           | Placeholder text                                        |
+| `onSubmit`        | `(text, meta) => void`             | Called on `Enter`                                       |
+| `onChange`        | `(text, meta) => void`             | Called on every edit                                    |
+| `disabled`        | `boolean`                          | Disables editing                                        |
+| `maxSuggestions`  | `number`                           | Max dropdown items (default `8`)                        |
+| `palette`         | `string[]`                         | Fallback colors for user chips                          |
+| `defaultNodes`    | `EditorNode[]`                     | Initial content                                         |
+| `defaultValue`    | `string`                           | Initial content as a stored `@{id}` string              |
+| `value`           | `string`                           | Controlled stored `@{id}` string (see Controlled value) |
+| `triggers`        | `MentionTrigger[]`                 | Custom / multiple triggers (`@`, `#`, `/`, …)           |
+| `theme`           | `MentionTheme`                     | Theme written as `--mk-*` CSS variables                 |
+| `onFocus`         | `() => void`                       | Editor gained focus                                     |
+| `onBlur`          | `() => void`                       | Editor lost focus                                       |
+| `popoverPosition` | `{ top?, left?, bottom?, right? }` | Fixed dropdown position override                        |
+| `className`       | `string`                           | CSS class on the container div                          |
+| `style`           | `CSSProperties`                    | Inline style on the container div                       |
+| `renderUser`      | `(user, selected) => HTMLElement`  | Custom dropdown row renderer                            |
 
 **Ref methods** (`useRef<MentionEditorInstance>`)
 
@@ -239,6 +264,9 @@ function CommentBox() {
 | `clear()`                | Clear all content                               |
 | `focus()`                | Move focus into the editor                      |
 | `setPlaceholder(text)`   | Update placeholder after mount                  |
+| `setDisabled(value)`     | Enable / disable editing                        |
+| `destroy()`              | Tear down (the component does this on unmount)  |
+| `el`                     | The underlying `contentEditable` element        |
 
 ---
 
@@ -305,6 +333,8 @@ function MyEditor() {
 | `clear()`                | `function`            | Clear all content                |
 | `focus()`                | `function`            | Focus the editor                 |
 | `setPlaceholder(text)`   | `function`            | Update placeholder               |
+| `setDisabled(value)`     | `function`            | Enable / disable editing         |
+| `el`                     | `HTMLElement \| null` | The `contentEditable` element    |
 
 ---
 
@@ -343,14 +373,18 @@ const editorRef = ref<MentionEditorInstance | null>(null);
 
 **Props**
 
-| Prop             | Type            | Description                      |
-| ---------------- | --------------- | -------------------------------- |
-| `users`          | `MentionUser[]` | List of mentionable users        |
-| `placeholder`    | `string`        | Placeholder text                 |
-| `disabled`       | `boolean`       | Disables editing                 |
-| `maxSuggestions` | `number`        | Max dropdown items (default `8`) |
-| `palette`        | `string[]`      | Fallback colors for user chips   |
-| `defaultNodes`   | `EditorNode[]`  | Initial content                  |
+| Prop             | Type               | Description                                |
+| ---------------- | ------------------ | ------------------------------------------ |
+| `users`          | `MentionUser[]`    | List of mentionable users                  |
+| `placeholder`    | `string`           | Placeholder text                           |
+| `disabled`       | `boolean`          | Disables editing                           |
+| `maxSuggestions` | `number`           | Max dropdown items (default `8`)           |
+| `palette`        | `string[]`         | Fallback colors for user chips             |
+| `defaultNodes`   | `EditorNode[]`     | Initial content                            |
+| `defaultValue`   | `string`           | Initial content as a stored `@{id}` string |
+| `value`          | `string`           | Controlled stored `@{id}` string           |
+| `triggers`       | `MentionTrigger[]` | Custom / multiple triggers                 |
+| `theme`          | `MentionTheme`     | Theme written as `--mk-*` CSS variables    |
 
 **Emits**
 
@@ -358,10 +392,12 @@ const editorRef = ref<MentionEditorInstance | null>(null);
 | -------- | ------------------------------------------ | ------------------- |
 | `change` | `(text: string, meta: EditorCallbackMeta)` | Fires on every edit |
 | `submit` | `(text: string, meta: EditorCallbackMeta)` | Fires on `Enter`    |
+| `focus`  | —                                          | Editor gained focus |
+| `blur`   | —                                          | Editor lost focus   |
 
 **Exposed methods** (via template ref)
 
-Same as the React ref methods — `getNodes`, `setNodes`, `clear`, `focus`, `setPlaceholder`.
+Same as the React ref methods — `getNodes`, `setNodes`, `clear`, `focus`, `setPlaceholder`, `setDisabled`, `el`.
 
 ---
 
@@ -384,20 +420,16 @@ const editor = useMentionEditor({
 </script>
 
 <template>
-  <div ref="editor.containerRef" class="rounded border p-3 min-h-[80px]" />
+  <div :ref="editor.containerRef" class="rounded border p-3 min-h-[80px]" />
 </template>
 ```
 
-**Element Plus example**
+**UI kits (Element Plus, Vuetify, …)**
+
+`containerRef` must point at a plain DOM element. A ref on a component such as `<el-input>` or `<v-textarea>` gives a component instance, not an element. Put the ref on a `<div>` and give it your kit's input styling:
 
 ```vue
-<el-input :ref="editor.containerRef" type="textarea" :rows="3" />
-```
-
-**Vuetify example**
-
-```vue
-<v-textarea :ref="editor.containerRef" variant="outlined" />
+<div :ref="editor.containerRef" class="el-textarea__inner" />
 ```
 
 ---
@@ -419,7 +451,7 @@ const text = serializeToText(nodes);
 
 ### `serializeToMarkdown(nodes)`
 
-Converts an `EditorNode[]` to a markdown-style string with user IDs. Best for storage — you can re-render it later.
+Converts an `EditorNode[]` to a markdown-style string with user IDs. Use it for export (Markdown tools, AI prompts, notifications). For storage, use `serializeToPersist`: the render helpers read `@{id}` tokens, not markdown.
 
 ```ts
 import { serializeToMarkdown } from '@cursortag/mention-kit';
@@ -428,7 +460,28 @@ const md = serializeToMarkdown(nodes);
 // "Hey @[Alice Johnson](u1), check this PR"
 ```
 
-### `renderCommentMessage(message, users, palette?)`
+### `serializeToPersist(nodes)`
+
+Converts an `EditorNode[]` to the storage format: `@{id}` for `@` mentions, `<trigger>{id}` for other triggers (e.g. `#{t1}`). Store this string.
+
+```ts
+import { serializeToPersist } from '@cursortag/mention-kit';
+
+serializeToPersist(nodes);
+// "Hey @{u1}, check #{t1}"
+```
+
+### `parsePersist(raw, users, triggerItems?)`
+
+Parses a stored string back into `EditorNode[]` (e.g. to edit a saved comment). Ids that are not in `users` / `triggerItems` become "Unknown User".
+
+```ts
+import { parsePersist } from '@cursortag/mention-kit';
+
+editor.setNodes(parsePersist(stored, users, [{ trigger: '#', items: tags }]));
+```
+
+### `renderCommentMessage(message, users, palette?, triggerItems?)`
 
 Takes a stored `@{userId}` message string and returns an array of text strings and `HTMLElement` chips. Use this to display stored messages in a non-editable context.
 
@@ -447,7 +500,7 @@ parts.forEach((part) => {
 });
 ```
 
-### `renderCommentMessageToHTML(message, users, palette?)`
+### `renderCommentMessageToHTML(message, users, palette?, triggerItems?)`
 
 Same as `renderCommentMessage`, but returns a single HTML string. Great for emails, server-side rendering, or `dangerouslySetInnerHTML`.
 
@@ -478,19 +531,24 @@ createMentionEditor({ ..., palette });
 
 ## Persistence
 
-Mentions are stored as `@{userId}` tokens. Save the serialised string and re-render it later:
+Mentions are stored as `@{userId}` tokens (`#{id}` etc. for other triggers). Store ids, not names: a renamed user shows their new name everywhere.
 
 ```ts
-import { serializeToMarkdown, renderCommentMessageToHTML } from '@cursortag/mention-kit';
+import {
+  serializeToPersist,
+  renderCommentMessageToHTML,
+} from '@cursortag/mention-kit';
 
-// 1. User submits a comment — store the markdown
-onSubmit={(text, { nodes }) => {
-  const stored = serializeToMarkdown(nodes);
-  // "Great work @[Alice Johnson](u1), please check with @[Bob Smith](u2)."
+// 1. User submits a comment — store the token string
+onSubmit={(text, { nodes, mentionedUserIds }) => {
+  const stored = serializeToPersist(nodes);
+  // "Great work @{u1}, please check with @{u2}."
   db.save(stored);
+  notify(mentionedUserIds);
 }}
 
-// 2. Later, re-render the stored string to HTML
+// 2. Later, render it. React: <RenderedMessage message={stored} users={users} />
+//    Anywhere else (also server-side): an escaped HTML string
 const html = renderCommentMessageToHTML(stored, users);
 ```
 
@@ -819,6 +877,23 @@ container yourself.
 
 ---
 
+## Security
+
+From **0.6.0**:
+
+- **Paste and drop insert plain text only.** Pasted HTML never reaches the editor, so a forged `data-mention-id` span cannot become a mention and pasted `<img>` tags make no requests. Copy/cut from the editor also writes an internal `application/x-mention-kit+json` payload; pasting it restores chips only for items the editor already knows (suggested, inserted, loaded via `setNodes` / `value` / `defaultValue`, or in static `users` / `items` arrays). Name, color, and avatar come from the known item, never from the clipboard. Unknown ids paste as text such as `@Alice`.
+- **Dragging content out of the editor is disabled.** Drops from outside insert plain text at the drop point.
+- **Colors are validated.** `user.color`, trigger `color`, and `palette` entries must be hex, `rgb()/rgba()/hsl()/hsla()`, a named color, or `var(--name)`, at most 64 characters; anything else falls back to a palette color.
+- **Avatar URLs are limited** to `http(s):`, `data:image/`, `blob:`, or relative URLs. Other values show initials.
+- **Rendering escapes everything.** `RenderedMessage`, `renderCommentMessage`, and `renderCommentMessageToHTML` escape names, ids, trigger characters, and colors. Do not build HTML from stored strings yourself.
+- **Zero runtime dependencies.**
+
+On the server, treat ids in stored strings as untrusted: notify from `meta.mentionedUserIds` and check that each id is a user the author may mention. Known limitation: text typed literally as `@{u1}` is stored unchanged and renders as a mention of `u1` (it is not in `mentionedUserIds`). Anyone can also send such a string straight to your API, so the server check above is the real guard.
+
+Found a vulnerability? Please report it privately via a [GitHub security advisory](https://github.com/amchuri/mention-kit/security/advisories/new). See [SECURITY.md](./SECURITY.md).
+
+---
+
 ## API reference
 
 ### Core (`@cursortag/mention-kit`)
@@ -828,6 +903,7 @@ container yourself.
 | `createMentionEditor(opts)`                                       | Creates a vanilla editor instance                                  |
 | `serializeToText(nodes)`                                          | Nodes to plain text string                                         |
 | `serializeToMarkdown(nodes)`                                      | Nodes to `@[name](id)` markdown string                             |
+| `serializeToPersist(nodes)`                                       | Nodes to the stored `@{id}` token string                           |
 | `renderCommentMessage(msg, users, palette?, triggerItems?)`       | Stored string to `(string \| HTMLElement)[]`                       |
 | `renderCommentMessageToHTML(msg, users, palette?, triggerItems?)` | Stored string to HTML string                                       |
 | `parsePersist(raw, users, triggerItems?)`                         | Stored string to `EditorNode[]`                                    |
@@ -902,6 +978,7 @@ type EditorNode = TextNode | MentionNode;
 interface EditorCallbackMeta {
   nodes: EditorNode[];
   mentionedUsers: MentionUser[];
+  mentionedUserIds: string[];
 }
 
 interface MentionEditorInstance {
@@ -911,6 +988,8 @@ interface MentionEditorInstance {
   clear: () => void;
   destroy: () => void;
   setPlaceholder: (text: string) => void;
+  setDisabled: (value: boolean) => void;
+  readonly el: HTMLElement; // the contentEditable element
 }
 ```
 

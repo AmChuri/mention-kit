@@ -1,0 +1,39 @@
+# mention-kit
+
+> `@cursortag/mention-kit` is a headless, zero-dependency TypeScript @mention editor built on a plain `contentEditable` div, with bindings for React (17+) and Vue 3 and a vanilla JS core. It supports multiple triggers (`@` people, `#` tags, `/` slash commands, `:` emoji), async suggestions, creatable items, a controlled `value`, hover user cards, and `--mk-*` CSS-variable theming. Mentions are stored as `@{id}` / `#{id}` tokens and rendered back with escaped, safe helpers. About 10 kB min+gzip. MIT license.
+
+Key facts for code generation:
+
+- Install: `npm install @cursortag/mention-kit`. Entry points: `@cursortag/mention-kit` (vanilla `createMentionEditor` + utilities), `@cursortag/mention-kit/react` (`MentionInput`, `useMentionEditor`, `RenderedMessage`), `@cursortag/mention-kit/vue` (`MentionInput`, `useMentionEditor`).
+- Store `serializeToPersist(meta.nodes)` from `onSubmit(text, meta)`, not the display `text`. Notify `meta.mentionedUserIds`.
+- Render stored strings with `RenderedMessage` (React), `renderCommentMessage` (DOM nodes), or `renderCommentMessageToHTML` (escaped HTML string, works without a DOM). Never build HTML from stored text yourself.
+- For non-`@` triggers, pass `triggerItems: [{ trigger: '#', items: tags }]` when parsing or rendering.
+- Vanilla editors need `editor.destroy()` on teardown. The editor does not clear itself after submit; call `clear()`.
+- Since 0.6.0, paste and drop insert plain text; chips are restored from the internal clipboard format only for items the editor already knows. Colors and avatar URLs are validated.
+
+## Docs
+
+- [Full reference for LLMs (llms-full.txt)](https://raw.githubusercontent.com/amchuri/mention-kit/main/llms-full.txt): complete API, options tables, recipes, and correct-vs-wrong rules in one file
+- [README](https://github.com/amchuri/mention-kit/blob/main/README.md): human-oriented guide with quick starts for React, Vue 3, and vanilla JS
+- [CHANGELOG](https://github.com/amchuri/mention-kit/blob/main/CHANGELOG.md): release notes, including the 0.6.0 security fixes
+- [Security policy](https://github.com/amchuri/mention-kit/blob/main/SECURITY.md): supported versions and how to report a vulnerability
+
+## Examples
+
+- [React: drop-in MentionInput](https://github.com/amchuri/mention-kit/blob/main/examples/react/basic.tsx)
+- [React: useMentionEditor hook with a custom container](https://github.com/amchuri/mention-kit/blob/main/examples/react/with-hook.tsx)
+- [React: MUI shell](https://github.com/amchuri/mention-kit/blob/main/examples/react/with-mui.tsx)
+- [React: RenderedMessage with hovercards and themes](https://github.com/amchuri/mention-kit/blob/main/examples/react/with-hovercards.tsx)
+- [Vue 3: drop-in MentionInput](https://github.com/amchuri/mention-kit/blob/main/examples/vue/basic.vue)
+- [Vue 3: useMentionEditor composable](https://github.com/amchuri/mention-kit/blob/main/examples/vue/with-composable.vue)
+- [Vue 3: renderCommentMessage + attachHovercards](https://github.com/amchuri/mention-kit/blob/main/examples/vue/with-hovercards.vue)
+- [Live demo](https://amchuri.github.io/mention-kit/): interactive React and Vue examples
+
+## Optional
+
+- [npm package](https://www.npmjs.com/package/@cursortag/mention-kit)
+- [Blog: Add @mentions to React or Vue without a rich-text framework](https://amchuri.github.io/mention-kit/blog/headless-mention-editor/)
+- [Source: core editor](https://github.com/amchuri/mention-kit/blob/main/src/mention-editor.ts)
+- [Source: React bindings](https://github.com/amchuri/mention-kit/blob/main/src/react.tsx)
+- [Source: Vue bindings](https://github.com/amchuri/mention-kit/blob/main/src/vue.ts)
+- [Contributor guide for AI agents (AGENTS.md)](https://github.com/amchuri/mention-kit/blob/main/AGENTS.md)
