@@ -82,8 +82,11 @@ and `yarn format:check`.
 1. Bump `version` in `package.json` and add a `CHANGELOG.md` entry.
 2. Update `llms-full.txt` / `llms.txt` and the README if the public API or
    behavior changed.
-3. Merge to `main`. Publishing a GitHub release runs
-   `.github/workflows/publish.yml` (typecheck, build, `npm publish --provenance`).
+3. Merge to `main`, then publish a GitHub release whose tag is `v<version>`.
+   That runs `.github/workflows/publish.yml`: it checks the tag matches
+   `package.json`, runs typecheck, tests, and build, and publishes with npm
+   trusted publishing (OIDC, no token) and provenance. A pre-release publishes
+   under the `next` dist-tag. A version already on npm is skipped.
 4. Pushing to `main` redeploys the demo and blog via `.github/workflows/pages.yml`.
 
 Do not publish to npm or push tags unless the maintainer asks.

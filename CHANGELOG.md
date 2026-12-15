@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Releases now publish from GitHub Actions with npm trusted publishing (OIDC): no npm token, provenance on every version. The workflow checks that the release tag matches `package.json`, runs typecheck, tests, and build, publishes pre-releases under the `next` dist-tag, and can be run by hand as a dry run.
+- `repository`, `homepage`, and `bugs` in `package.json` use the exact GitHub owner casing (`AmChuri`), which provenance verification compares against.
+
 ## [0.6.1] - 2026-12-15
 
 ### Fixed

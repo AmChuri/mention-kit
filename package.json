@@ -24,11 +24,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/amchuri/mention-kit"
+    "url": "git+https://github.com/AmChuri/mention-kit.git"
   },
-  "homepage": "https://github.com/amchuri/mention-kit#readme",
+  "homepage": "https://github.com/AmChuri/mention-kit#readme",
   "bugs": {
-    "url": "https://github.com/amchuri/mention-kit/issues"
+    "url": "https://github.com/AmChuri/mention-kit/issues"
   },
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
