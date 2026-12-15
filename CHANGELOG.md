@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **LLM-ready docs:** `llms.txt` and `llms-full.txt` (also shipped in the npm package and served on the demo site), `AGENTS.md` for coding agents, `SECURITY.md`, and JSDoc `@example`s on the public API.
 - README: fixed the Persistence section (store `serializeToPersist`, not markdown), added `serializeToPersist` / `parsePersist`, completed the React / Vue props, emits, and ref tables, fixed the Vue `:ref` examples, and added Security and "Using with AI assistants" sections.
+- README reorganized for quick reading: table of contents, quick starts that show the full type → store → render loop, a "How it works" section, task-based guides, and a single API reference (now including `<RenderedMessage>` props, live vs. mount-time props, and the `Delete` key).
 - Blog post: "Add @mentions to React or Vue without a rich-text framework" on the demo site.
 - 48 new tests (213 total).
 
