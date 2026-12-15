@@ -73,24 +73,28 @@ Open `http://localhost:5173/mention-kit/` in your browser.
 The published package serves both npm and yarn consumers — they install from the
 same registry (`npm install` / `yarn add @cursortag/mention-kit`).
 
-1. Bump `version` in `package.json` and add a `CHANGELOG.md` entry.
-2. Preview the exact tarball without publishing:
+Releases publish from GitHub Actions with
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers): no npm token
+is stored anywhere, and every version gets a provenance attestation.
+
+1. Bump `version` in `package.json` and add a `CHANGELOG.md` entry. Merge to `main`.
+2. Optional: preview the tarball with `yarn release:dry`, or run the
+   **Publish to npm** workflow by hand (Actions tab) — it defaults to a dry run.
+3. Create a GitHub release with the tag `v<version>` (e.g. `v0.6.2`), targeting `main`:
 
    ```bash
-   npm run release:dry      # or: yarn release:dry
+   gh release create v0.6.2 --target main --title "v0.6.2" --notes-file notes.md
    ```
 
-3. Ship it (runs `build` + `typecheck` + `test` first via `prepublishOnly`):
+   `.github/workflows/publish.yml` checks that the tag matches `package.json`,
+   runs typecheck, tests, and build, then publishes. Mark the release as a
+   pre-release to publish under the `next` dist-tag instead of `latest`.
 
-   ```bash
-   npm run release          # or: yarn release
-   ```
+One-time setup (already done for this package): on npmjs.com, the package's
+trusted publisher is GitHub Actions, repository `AmChuri/mention-kit`, workflow
+`publish.yml`.
 
-Both scripts pin `--registry https://registry.npmjs.org`, so they publish to npm
-even when invoked through yarn (yarn otherwise points at its read-only mirror).
-Publishing requires `npm login` (or an `NPM_TOKEN`). Alternatively, cutting a
-GitHub Release triggers `.github/workflows/publish.yml`, which publishes with
-provenance automatically.
+Fallback: `yarn release` publishes from your machine after `npm login`.
 
 ## Reporting bugs
 
