@@ -6,4 +6,6 @@ dist/
 .env.local
 coverage/
 .nyc_output/
+demo/public/llms.txt
+demo/public/llms-full.txt
 .claude/

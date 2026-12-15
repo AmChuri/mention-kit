@@ -1,19 +1,19 @@
 /**
- * @file mention.ts
+ * @file mention-editor.ts
  * @description
  * Headless, zero-dependency TypeScript mention editor built on a plain
  * `contentEditable` div.  No React, no framework.
  *
  * ## Quick start
  * ```ts
- * import { createMentionEditor } from './mention';
+ * import { createMentionEditor, serializeToPersist } from '@cursortag/mention-kit';
  *
  * const editor = createMentionEditor({
  *   container: document.getElementById('editor-root')!,
  *   get users() { return myUsers; },
  *   placeholder: 'Write a comment…',
- *   onChange: (nodes) => console.log(nodes),
- *   onSubmit: (nodes) => { save(nodes); editor.clear(); },
+ *   onChange: (text, { nodes }) => console.log(text, nodes),
+ *   onSubmit: (text, { nodes }) => { save(serializeToPersist(nodes)); editor.clear(); },
  * });
  *
  * editor.destroy(); // always call on unmount
@@ -241,6 +241,14 @@ const triggerCharClass = (triggerItems?: TriggerItems[]): string =>
     .map(escapeForCharClass)
     .join('');
 
+/**
+ * Plain text with mentions as `<trigger><displayName>` (e.g. `@Alice Johnson`).
+ * For display, search indexing, or notification previews. Not for storage:
+ * use {@link serializeToPersist}.
+ *
+ * @example
+ * serializeToText(nodes); // "Hey @Alice Johnson, check #bug"
+ */
 export const serializeToText = (nodes: EditorNode[]): string =>
   nodes
     .map((n) =>
@@ -248,6 +256,14 @@ export const serializeToText = (nodes: EditorNode[]): string =>
     )
     .join('');
 
+/**
+ * Markdown-style export: mentions become `<trigger>[displayName](id)`.
+ * For Markdown tools, AI prompts, or e-mail. The render helpers do not read
+ * this format; store {@link serializeToPersist} output instead.
+ *
+ * @example
+ * serializeToMarkdown(nodes); // "Hey @[Alice Johnson](u1)"
+ */
 export const serializeToMarkdown = (nodes: EditorNode[]): string =>
   nodes
     .map((n) =>
@@ -262,6 +278,12 @@ export const serializeToMarkdown = (nodes: EditorNode[]): string =>
  * `renderCommentMessage`, `renderCommentMessageToHTML`, and `parsePersist`.
  * Non-`@` triggers serialise as `<trigger>{id}` (e.g. `#{t1}`).
  * This is the recommended format for database storage.
+ *
+ * @example
+ * onSubmit: (text, { nodes, mentionedUserIds }) => {
+ *   db.save(serializeToPersist(nodes)); // "Hey @{u1}, check #{t1}"
+ *   notify(mentionedUserIds);
+ * }
  */
 export const serializeToPersist = (nodes: EditorNode[]): string =>
   nodes
@@ -274,6 +296,9 @@ export const serializeToPersist = (nodes: EditorNode[]): string =>
  * Parses a persisted token string back into `EditorNode[]`.
  * Resolves `@{id}` against `users`; pass `triggerItems` to also resolve other
  * triggers (e.g. `#{id}`). Unresolved ids render as "Unknown User".
+ *
+ * @example
+ * editor.setNodes(parsePersist(stored, users, [{ trigger: '#', items: tags }]));
  */
 export const parsePersist = (
   raw: string,
@@ -330,13 +355,35 @@ export const DEFAULT_MENTION_PALETTE = [
   '#2563eb',
 ];
 
+/**
+ * Accepted colour syntax: hex (`#rgb`, `#rrggbb`, `#rrggbbaa`), `rgb[a]()` /
+ * `hsl[a]()` with numeric arguments, a named colour, or `var(--name)`.
+ * Every branch is linear-time (no nested or overlapping quantifiers), and the
+ * length cap below bounds the work even further.
+ * @internal
+ */
+const SAFE_COLOR_RE =
+  /^(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgba?|hsla?)\([\d.,\s%/]+\)|[a-zA-Z]+|var\(--[a-zA-Z0-9_-]+\))$/;
+const MAX_COLOR_LENGTH = 64;
+
+/**
+ * True when `color` is safe to interpolate into a CSS declaration or a
+ * `style="…"` attribute (no `;`, quotes, `url()`, etc.).
+ * @internal
+ */
+export const isSafeCSSColor = (color: string): boolean =>
+  color.length <= MAX_COLOR_LENGTH && SAFE_COLOR_RE.test(color);
+
 /** @internal Exported for internal reuse (hovercard); not part of the public API. */
 export const deriveColor = (
   id: string,
   palette: string[] = DEFAULT_MENTION_PALETTE,
 ): string => {
   const hash = Array.from(id).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  return palette[hash % palette.length] ?? DEFAULT_MENTION_PALETTE[0]!;
+  const picked = palette.length ? palette[hash % palette.length]?.trim() : '';
+  return picked && isSafeCSSColor(picked)
+    ? picked
+    : DEFAULT_MENTION_PALETTE[0]!;
 };
 
 /** @internal Exported for internal reuse (hovercard); not part of the public API. */
@@ -347,61 +394,22 @@ export const safeCSSColor = (
 ): string => {
   if (!color) return deriveColor(id, palette);
   const t = color.trim();
-  const ok =
-    /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(t) ||
-    /^rgba?\(\s*[\d.,\s%]+\)$/.test(t) ||
-    /^hsla?\(\s*[\d.,\s%]+\)$/.test(t) ||
-    /^[a-zA-Z]+$/.test(t);
-  return ok ? t : deriveColor(id, palette);
+  return isSafeCSSColor(t) ? t : deriveColor(id, palette);
 };
 
 /**
- * Converts any valid CSS colour accepted by `safeCSSColor` into an
- * `rgba(r,g,b,alpha)` string so we can reliably produce a translucent
- * background tint regardless of the input format.
- *
- * Handles:
- *  - 3-digit hex  #rgb   → expands to #rrggbb first
- *  - 6-digit hex  #rrggbb
- *  - 8-digit hex  #rrggbbaa  (alpha channel ignored — we supply our own)
- *  - Named colours / rgb() / hsl() → rendered to canvas to extract RGB
- *
- * Returns `rgba(0,0,0,0.08)` as a safe fallback if conversion fails.
+ * Returns `src` when it is safe to load as an `<img>` source — `http(s):`,
+ * `data:image/…`, `blob:`, or a relative URL — otherwise `undefined`.
  * @internal
  */
-const toRgba = (color: string, alpha: number): string => {
-  // Expand 3-digit hex → 6-digit
-  const hex3 = color.match(/^#([0-9a-fA-F]{3})$/);
-  const normalised = hex3
-    ? `#${hex3[1]!
-        .split('')
-        .map((c) => c + c)
-        .join('')}`
-    : color;
-
-  // Fast path: 6 or 8-digit hex
-  const hex6 = normalised.match(/^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/);
-  if (hex6) {
-    const r = parseInt(hex6[1]!.slice(0, 2), 16);
-    const g = parseInt(hex6[1]!.slice(2, 4), 16);
-    const b = parseInt(hex6[1]!.slice(4, 6), 16);
-    return `rgba(${r},${g},${b},${alpha})`;
-  }
-
-  // Slow path: use a hidden canvas to resolve named colours / rgb() / hsl()
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return `rgba(0,0,0,${alpha})`;
-    ctx.fillStyle = normalised;
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-    return `rgba(${r},${g},${b},${alpha})`;
-  } catch {
-    return `rgba(0,0,0,${alpha})`;
-  }
+export const safeImageSrc = (src: string | undefined): string | undefined => {
+  if (!src) return undefined;
+  const t = src.trim();
+  const scheme = /^([a-zA-Z][a-zA-Z\d+.-]*):/.exec(t)?.[1]?.toLowerCase();
+  if (scheme === undefined) return t; // relative or protocol-relative URL
+  if (scheme === 'http' || scheme === 'https' || scheme === 'blob') return t;
+  if (scheme === 'data' && /^data:image\//i.test(t)) return t;
+  return undefined;
 };
 
 /** @internal Resolves a token's item across `@` (users) and other triggers. */
@@ -417,6 +425,17 @@ const resolveToken = (
         ?.find((t) => t.trigger === ch)
         ?.items.find((u) => u.id === id);
 
+/**
+ * Renders a stored token string (`"Hi @{u1}"`) to text parts and chip
+ * elements, ready to append to a DOM node. Names come from `users` /
+ * `triggerItems`, so a renamed user shows their current name. Needs a DOM.
+ * In React use `<RenderedMessage>` instead.
+ *
+ * @example
+ * for (const part of renderCommentMessage(stored, users)) {
+ *   el.append(typeof part === 'string' ? document.createTextNode(part) : part);
+ * }
+ */
 export const renderCommentMessage = (
   message: string,
   users: MentionUser[],
@@ -438,6 +457,15 @@ export const renderCommentMessage = (
   });
 };
 
+/**
+ * Renders a stored token string to an HTML string. Every interpolated value
+ * (text, names, ids, colours) is escaped, so the result is safe for
+ * `innerHTML` / `v-html`. Needs no DOM: works on the server.
+ *
+ * @example
+ * renderCommentMessageToHTML('Hi @{u1}\nthanks', users);
+ * // 'Hi <span class="mk-chip" data-mention-id="u1" …>…Alice Johnson</span><br>thanks'
+ */
 export const renderCommentMessageToHTML = (
   message: string,
   users: MentionUser[],
@@ -456,7 +484,9 @@ export const renderCommentMessageToHTML = (
       const id = m[2]!;
       const user = resolveToken(ch, id, users, triggerItems);
       const name = user?.name ?? 'Unknown User';
-      const color = safeCSSColor(user?.color, id, palette);
+      // Validated by safeCSSColor and escaped again: defence in depth for an
+      // attribute value.
+      const color = escapeHTML(safeCSSColor(user?.color, id, palette));
       const safeName = escapeHTML(name);
       const triggerAttr =
         ch !== '@' ? ` data-mention-trigger="${escapeHTML(ch)}"` : '';
@@ -548,10 +578,12 @@ const chipLeading = (
       'pointer-events:none',
       '-webkit-user-select:none',
     ].join(';');
-    if (avatar) {
+    const src = safeImageSrc(avatar);
+    if (src) {
       const img = document.createElement('img');
-      img.src = avatar;
+      img.src = src;
       img.alt = '';
+      img.draggable = false;
       img.style.cssText =
         'width:100%;height:100%;border-radius:50%;object-fit:cover;';
       el.appendChild(img);
@@ -659,6 +691,20 @@ const domToNodes = (
     }
   });
   return nodes;
+};
+
+/** @internal Joins neighbouring text nodes (caret offsets are unaffected). */
+const mergeTextNodes = (nodes: EditorNode[]): EditorNode[] => {
+  const out: EditorNode[] = [];
+  for (const n of nodes) {
+    const prev = out[out.length - 1];
+    if (n.type === 'text' && prev?.type === 'text') {
+      out[out.length - 1] = { type: 'text', text: prev.text + n.text };
+    } else {
+      out.push(n);
+    }
+  }
+  return out;
 };
 
 const nodesToDom = (
@@ -1027,6 +1073,8 @@ const handleSelectionDeletion = (
 interface ResolvedTrigger {
   trigger: string;
   items: (query: string) => MentionItem[] | Promise<MentionItem[]>;
+  /** Static item list (array `items` / legacy `users`); never calls async sources. */
+  staticItems: (() => MentionItem[]) | undefined;
   filter: (item: MentionItem, query: string) => boolean;
   serverFiltered: boolean;
   debounce: number;
@@ -1061,7 +1109,24 @@ interface DropdownState {
 /** @internal Marks a synthetic "Create …" dropdown row; holds the raw query. */
 const CREATE_MARK = '__mkCreate';
 
+/** @internal Clipboard type for chips copied out of an editor. */
+const CLIPBOARD_MIME = 'application/x-mention-kit+json';
+/** @internal Upper bound on nodes accepted from one paste. */
+const MAX_PASTE_NODES = 5000;
+/** @internal Upper bound on remembered items per editor (oldest evicted). */
+const MAX_KNOWN_ITEMS = 5000;
+
 let dropdownSeq = 0;
+
+/**
+ * Item / trigger colours come from app data, so validate before they reach
+ * `style.cssText` (an unvalidated value could inject extra declarations).
+ * @internal
+ */
+const rowColor = (color: string | undefined, fallback: string): string => {
+  const t = color?.trim();
+  return t && isSafeCSSColor(t) ? t : fallback;
+};
 
 const createDropdown = (
   onSelect: (item: MentionItem) => void,
@@ -1108,7 +1173,7 @@ const createDropdown = (
     // "Create …" row — distinct from a normal suggestion.
     const createQ = user[CREATE_MARK];
     if (typeof createQ === 'string') {
-      const c = trig.color ?? '#2563eb';
+      const c = rowColor(trig.color, '#2563eb');
       const row = document.createElement('div');
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', String(active));
@@ -1140,7 +1205,7 @@ const createDropdown = (
       return row;
     }
     if (trig.renderItem) return trig.renderItem(user, active);
-    const c = user.color ?? trig.color ?? '#1976d2';
+    const c = rowColor(user.color ?? trig.color, '#1976d2');
     const item = document.createElement('div');
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', String(active));
@@ -1159,9 +1224,10 @@ const createDropdown = (
       `width:32px;height:32px;border-radius:50%;background:${c};color:#fff;` +
       `display:flex;align-items:center;justify-content:center;font-size:12px;` +
       `font-weight:700;flex-shrink:0;overflow:hidden;`;
-    if (user.avatar) {
+    const avatarSrc = safeImageSrc(user.avatar);
+    if (avatarSrc) {
       const img = document.createElement('img');
-      img.src = user.avatar;
+      img.src = avatarSrc;
       img.alt = '';
       img.style.cssText = 'width:100%;height:100%;object-fit:cover;';
       av.appendChild(img);
@@ -1255,6 +1321,25 @@ const createDropdown = (
 
 // ─── Factory ──────────────────────────────────────────────────────────────────
 
+/**
+ * Mounts a mention editor inside `opts.container` (vanilla JS core; the React
+ * and Vue bindings wrap this). Call `destroy()` when the container goes away.
+ *
+ * Paste and drop insert plain text. Chips copied from an editor are restored
+ * on paste only for items this editor already knows.
+ *
+ * @example
+ * const editor = createMentionEditor({
+ *   container: document.getElementById('comment')!,
+ *   get users() { return users; },
+ *   onSubmit: (text, { nodes }) => {
+ *     save(serializeToPersist(nodes));
+ *     editor.clear();
+ *   },
+ * });
+ * // later
+ * editor.destroy();
+ */
 export const createMentionEditor = (
   opts: MentionEditorOptions,
 ): MentionEditorInstance => {
@@ -1281,6 +1366,9 @@ export const createMentionEditor = (
   const normalizeTrigger = (t: MentionTrigger): ResolvedTrigger => ({
     trigger: t.trigger,
     items: Array.isArray(t.items) ? () => t.items as MentionItem[] : t.items,
+    staticItems: Array.isArray(t.items)
+      ? () => t.items as MentionItem[]
+      : undefined,
     filter: t.filter ?? defaultFilter,
     serverFiltered: t.serverFiltered ?? false,
     debounce: t.debounce ?? 0,
@@ -1308,10 +1396,35 @@ export const createMentionEditor = (
       },
     ]
   ).map(normalizeTrigger);
+  if (!opts.triggers) triggers[0]!.staticItems = () => opts.users;
 
   const triggerChars = new Set(triggers.map((t) => t.trigger));
   const triggerFor = (ch: string): ResolvedTrigger | undefined =>
     triggers.find((t) => t.trigger === ch);
+
+  // ── Known items (paste allow-list) ────────────────────────────────────────────
+  // A pasted chip is restored only for an item this editor has already seen:
+  // a suggestion it showed, an item it inserted, nodes the app set, or a static
+  // item list. Its name / colour / avatar come from here, never the clipboard,
+  // so clipboard data cannot forge a mention of an arbitrary id.
+
+  const known = new Map<string, MentionItem>();
+  const knownKey = (trigger: string, id: string): string =>
+    `${trigger}\u0000${id}`;
+  const remember = (trigger: string, item: MentionItem): void => {
+    if (!item.id || typeof item[CREATE_MARK] === 'string') return;
+    const key = knownKey(trigger, item.id);
+    known.delete(key); // re-insert so the newest entry is evicted last
+    known.set(key, item);
+    if (known.size > MAX_KNOWN_ITEMS) {
+      known.delete(known.keys().next().value as string);
+    }
+  };
+  const lookupKnown = (trigger: string, id: string): MentionItem | undefined =>
+    known.get(knownKey(trigger, id)) ??
+    triggerFor(trigger)
+      ?.staticItems?.()
+      ?.find((it) => it.id === id);
 
   if (theme) applyTheme(container, theme);
 
@@ -1435,6 +1548,7 @@ export const createMentionEditor = (
     loading: boolean,
   ): void => {
     if (!dropdown || !activeTrigger) return;
+    for (const it of items) remember(activeTrigger.trigger, it);
     currentItems = items;
     if (selectedIndex >= items.length)
       selectedIndex = Math.max(0, items.length - 1);
@@ -1535,28 +1649,45 @@ export const createMentionEditor = (
 
   // ── Select item ───────────────────────────────────────────────────────────────
 
-  /** Inserts plain text at the caret, then re-normalizes + emits change. */
-  const insertTextAtCaret = (text: string): void => {
+  /**
+   * Replaces the selection (or inserts at the caret) with `nodes`, then
+   * re-normalizes + emits change. Falls back to appending when the selection
+   * is outside the editor.
+   */
+  const insertNodesAtCaret = (insert: EditorNode[]): void => {
+    const frag = document.createDocumentFragment();
+    for (const n of insert) {
+      frag.appendChild(
+        n.type === 'text'
+          ? document.createTextNode(n.text)
+          : buildChip(n.user, n.displayName, palette, n.trigger),
+      );
+    }
+    const last = frag.lastChild;
     const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0) {
-      const range = sel.getRangeAt(0);
+    const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+    if (sel && range && editable.contains(range.commonAncestorContainer)) {
       range.deleteContents();
-      const tn = document.createTextNode(text);
-      range.insertNode(tn);
-      range.setStartAfter(tn);
+      range.insertNode(frag);
+      if (last) range.setStartAfter(last);
       range.collapse(true);
       sel.removeAllRanges();
       sel.addRange(range);
     } else {
-      editable.appendChild(document.createTextNode(text));
+      editable.appendChild(frag);
+      placeCaretAtEnd();
     }
     const caret = getCaretOffset(editable);
-    const nodes = domToNodes(editable, palette);
+    const nodes = mergeTextNodes(domToNodes(editable, palette));
     nodesToDom(editable, nodes, palette);
     setCaretOffset(editable, caret);
     onChange?.(...buildCallbackArgs(nodes));
     updatePlaceholder();
   };
+
+  /** Inserts plain text at the caret (slash-command `ctx.insertText`). */
+  const insertTextAtCaret = (text: string): void =>
+    insertNodesAtCaret([{ type: 'text', text }]);
 
   const selectItem = (selected: MentionItem): void => {
     const trig = activeTrigger;
@@ -1572,6 +1703,7 @@ export const createMentionEditor = (
     // Apply the trigger's default color when the item has none of its own.
     const chipUser: MentionItem =
       item.color || !trig.color ? item : { ...item, color: trig.color };
+    remember(trig.trigger, chipUser);
 
     let charCount = 0,
       tni = -1,
@@ -1832,8 +1964,161 @@ export const createMentionEditor = (
     onBlur?.();
   };
 
+  // ── Clipboard / drag-and-drop ─────────────────────────────────────────────────
+  // The browser's default paste/drop inserts foreign HTML into the editor. That
+  // HTML could carry forged chip attributes (a mention of any id under any
+  // name) or `<img>` tags that make network requests. So we handle the events
+  // ourselves: plain text in, plus our own chip format for allow-listed items.
+
+  /** Nodes inside the current selection, or `null` when none in the editor. */
+  const selectedNodes = (): EditorNode[] | null => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    if (!editable.contains(range.commonAncestorContainer)) return null;
+    const holder = document.createElement('div');
+    holder.appendChild(range.cloneContents());
+    return domToNodes(holder, palette);
+  };
+
+  const writeClipboard = (e: ClipboardEvent): boolean => {
+    const nodes = selectedNodes();
+    if (!nodes || !e.clipboardData) return false;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', serializeToText(nodes));
+    e.clipboardData.setData(
+      CLIPBOARD_MIME,
+      JSON.stringify({
+        v: 1,
+        nodes: nodes.map((n) =>
+          n.type === 'text'
+            ? { text: n.text }
+            : {
+                trigger: n.trigger ?? '@',
+                id: n.user.id,
+                displayName: n.displayName,
+              },
+        ),
+      }),
+    );
+    return true;
+  };
+
+  /** Parses our clipboard format, resolving every chip via the allow-list. */
+  const parseClipboardNodes = (raw: string): EditorNode[] | null => {
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+    const list = (data as { nodes?: unknown } | null)?.nodes;
+    if (!Array.isArray(list) || list.length > MAX_PASTE_NODES) return null;
+    const out: EditorNode[] = [];
+    for (const entry of list as unknown[]) {
+      if (!entry || typeof entry !== 'object') return null;
+      const e = entry as Record<string, unknown>;
+      if (typeof e.text === 'string') {
+        out.push({ type: 'text', text: e.text });
+        continue;
+      }
+      if (typeof e.trigger !== 'string' || typeof e.id !== 'string') {
+        return null;
+      }
+      const shown = typeof e.displayName === 'string' ? e.displayName : '';
+      const item = lookupKnown(e.trigger, e.id);
+      if (!item) {
+        // Unknown id: keep what the user saw, as plain text.
+        out.push({ type: 'text', text: `${e.trigger}${shown}` });
+        continue;
+      }
+      out.push({
+        type: 'mention',
+        user: item,
+        // A shortened chip ("Alice" of "Alice Johnson") keeps its short name;
+        // anything that is not part of the real name is replaced by it.
+        displayName:
+          shown.trim() && item.name.includes(shown) ? shown : item.name,
+        ...(e.trigger !== '@' ? { trigger: e.trigger } : {}),
+      });
+    }
+    return out;
+  };
+
+  /** Our chip format when present, else plain text; never HTML. */
+  const readTransfer = (dt: DataTransfer | null): EditorNode[] => {
+    if (!dt) return [];
+    const ours = dt.getData(CLIPBOARD_MIME);
+    const parsed = ours ? parseClipboardNodes(ours) : null;
+    if (parsed) return parsed;
+    const text = dt.getData('text/plain').replace(/\r\n?/g, '\n');
+    return text ? [{ type: 'text', text }] : [];
+  };
+
+  const onCopy = (e: ClipboardEvent): void => {
+    writeClipboard(e);
+  };
+
+  const onCut = (e: ClipboardEvent): void => {
+    if (!writeClipboard(e)) return;
+    handleSelectionDeletion(
+      editable,
+      (text, meta) => {
+        onChange?.(text, meta);
+        updatePlaceholder();
+      },
+      palette,
+    );
+  };
+
+  const onPaste = (e: ClipboardEvent): void => {
+    e.preventDefault();
+    if (editable.contentEditable !== 'true') return;
+    const nodes = readTransfer(e.clipboardData);
+    closeDropdown();
+    if (nodes.length) insertNodesAtCaret(nodes);
+  };
+
+  const onDrop = (e: DragEvent): void => {
+    e.preventDefault();
+    if (editable.contentEditable !== 'true') return;
+    const nodes = readTransfer(e.dataTransfer);
+    if (!nodes.length) return;
+    // Move the caret to the drop point when the browser can tell us where.
+    const doc = document as Document & {
+      caretPositionFromPoint?: (
+        x: number,
+        y: number,
+      ) => { offsetNode: Node; offset: number } | null;
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    };
+    const pos = doc.caretPositionFromPoint?.(e.clientX, e.clientY);
+    const range = pos
+      ? document.createRange()
+      : doc.caretRangeFromPoint?.(e.clientX, e.clientY);
+    if (pos && range) range.setStart(pos.offsetNode, pos.offset);
+    const sel = window.getSelection();
+    if (range && sel && editable.contains(range.startContainer)) {
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    closeDropdown();
+    editable.focus();
+    insertNodesAtCaret(nodes);
+  };
+
+  // Dragging a selection would move live chip markup through the browser's
+  // HTML drop path; copy/cut + paste covers the same need safely.
+  const onDragStart = (e: DragEvent): void => e.preventDefault();
+
   // ── Wire events ───────────────────────────────────────────────────────────────
 
+  editable.addEventListener('copy', onCopy);
+  editable.addEventListener('cut', onCut);
+  editable.addEventListener('paste', onPaste);
+  editable.addEventListener('drop', onDrop);
+  editable.addEventListener('dragstart', onDragStart);
   editable.addEventListener('input', onInput);
   editable.addEventListener('keydown', onKeyDown);
   editable.addEventListener('focus', handleFocus);
@@ -1848,6 +2133,9 @@ export const createMentionEditor = (
   const getNodes = (): EditorNode[] => domToNodes(editable, palette);
 
   const setNodes = (nodes: EditorNode[], emit = false): void => {
+    for (const n of nodes) {
+      if (n.type === 'mention') remember(n.trigger ?? '@', n.user);
+    }
     nodesToDom(editable, nodes, palette);
     updatePlaceholder();
     placeCaretAtEnd();
@@ -1877,6 +2165,11 @@ export const createMentionEditor = (
   };
 
   const destroy = (): void => {
+    editable.removeEventListener('copy', onCopy);
+    editable.removeEventListener('cut', onCut);
+    editable.removeEventListener('paste', onPaste);
+    editable.removeEventListener('drop', onDrop);
+    editable.removeEventListener('dragstart', onDragStart);
     editable.removeEventListener('input', onInput);
     editable.removeEventListener('keydown', onKeyDown);
     editable.removeEventListener('focus', handleFocus);

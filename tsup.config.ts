@@ -10,7 +10,9 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
-  splitting: false,
+  // One shared core chunk: importing from `.` and `./react` (or `./vue`) in
+  // the same app no longer bundles the editor core twice.
+  splitting: true,
   treeshake: true,
   external: ['react', 'vue'],
 });

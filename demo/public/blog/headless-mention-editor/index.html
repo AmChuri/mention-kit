@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      How to add @mentions to React or Vue without a rich-text framework —
+      mention-kit
+    </title>
+    <meta
+      name="description"
+      content="Add @mentions, #tags and / commands to a React, Vue 3 or vanilla JS comment box with mention-kit, a headless zero-dependency TypeScript editor. Storage format, safe rendering, paste security, and how it compares."
+    />
+    <meta name="author" content="Amay Churi" />
+    <link
+      rel="canonical"
+      href="https://amchuri.github.io/mention-kit/blog/headless-mention-editor/"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://amchuri.github.io/mention-kit/llms.txt"
+      title="LLM-friendly docs"
+    />
+    <meta name="color-scheme" content="light dark" />
+
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="mention-kit" />
+    <meta
+      property="og:title"
+      content="How to add @mentions to React or Vue without a rich-text framework"
+    />
+    <meta
+      property="og:description"
+      content="A headless, zero-dependency TypeScript @mention editor for React, Vue 3 and vanilla JS: storage format, safe rendering, and why paste handling matters."
+    />
+    <meta
+      property="og:url"
+      content="https://amchuri.github.io/mention-kit/blog/headless-mention-editor/"
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/amchuri/mention-kit/main/media/banner.png"
+    />
+    <meta property="article:published_time" content="2026-12-15" />
+    <meta property="article:author" content="Amay Churi" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="How to add @mentions to React or Vue without a rich-text framework"
+    />
+    <meta
+      name="twitter:description"
+      content="A headless, zero-dependency TypeScript @mention editor for React, Vue 3 and vanilla JS."
+    />
+    <meta
+      name="twitter:image"
+      content="https://raw.githubusercontent.com/amchuri/mention-kit/main/media/banner.png"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>@</text></svg>"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "@id": "https://amchuri.github.io/mention-kit/blog/headless-mention-editor/#post",
+            "headline": "How to add @mentions to React or Vue without a rich-text framework",
+            "description": "Add @mentions, #tags and / commands to a React, Vue 3 or vanilla JS comment box with mention-kit, a headless zero-dependency TypeScript editor.",
+            "datePublished": "2026-12-15",
+            "dateModified": "2026-12-15",
+            "inLanguage": "en",
+            "mainEntityOfPage": "https://amchuri.github.io/mention-kit/blog/headless-mention-editor/",
+            "image": "https://raw.githubusercontent.com/amchuri/mention-kit/main/media/banner.png",
+            "author": {
+              "@type": "Person",
+              "name": "Amay Churi",
+              "url": "https://github.com/amchuri"
+            },
+            "publisher": { "@type": "Person", "name": "Amay Churi" },
+            "keywords": "react mentions, vue mentions, @mention input, contenteditable, headless editor, typescript, comment box",
+            "about": {
+              "@id": "https://github.com/amchuri/mention-kit#software"
+            }
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://github.com/amchuri/mention-kit#software",
+            "name": "mention-kit (@cursortag/mention-kit)",
+            "description": "Headless, zero-dependency TypeScript @mention editor for React, Vue 3, and vanilla JS.",
+            "codeRepository": "https://github.com/amchuri/mention-kit",
+            "programmingLanguage": "TypeScript",
+            "runtimePlatform": "Web browser",
+            "license": "https://opensource.org/licenses/MIT",
+            "version": "0.6.0",
+            "url": "https://www.npmjs.com/package/@cursortag/mention-kit",
+            "author": { "@type": "Person", "name": "Amay Churi" }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://amchuri.github.io/mention-kit/blog/headless-mention-editor/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is mention-kit free to use?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. It is MIT-licensed and open source on GitHub."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How big is mention-kit?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "About 10 kB min+gzip with the React bindings, and it has no runtime dependencies."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does mention-kit work with Next.js or server rendering?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. The editor needs a browser, so use MentionInput from a Client Component ('use client'); it creates the editor after mount. renderCommentMessageToHTML needs no DOM and works on the server."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I find out who was mentioned?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Read meta.mentionedUserIds (or meta.mentionedUsers) in onSubmit or onChange. Both lists are de-duplicated."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I style mention-kit with Tailwind, MUI, or shadcn?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. It is headless: style the container element. Chip and card colors use --mk-* CSS variables, and there is a theme option with light and dark presets."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is pasted content safe in mention-kit?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "From 0.6.0, paste and drop insert plain text, and copied chips come back only for items the editor already knows."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can AI coding assistants use mention-kit correctly?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The package ships llms-full.txt, a single-file reference with correct and incorrect usage patterns, at node_modules/@cursortag/mention-kit/llms-full.txt, plus an llms.txt index on the project site."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <style>
+      :root {
+        --bg: #ffffff;
+        --fg: #1e293b;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --code-bg: #f1f5f9;
+        --accent: #7c3aed;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1220;
+          --fg: #e2e8f0;
+          --muted: #94a3b8;
+          --border: #1e293b;
+          --code-bg: #111a2e;
+          --accent: #a78bfa;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          17px/1.65 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      header.site,
+      main,
+      footer {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      header.site {
+        padding-top: 20px;
+        font-size: 15px;
+      }
+      a {
+        color: var(--accent);
+      }
+      h1 {
+        font-size: 2.1rem;
+        line-height: 1.2;
+        margin: 28px 0 8px;
+      }
+      h2 {
+        font-size: 1.4rem;
+        margin: 40px 0 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+      .byline {
+        color: var(--muted);
+        font-size: 15px;
+        margin-bottom: 24px;
+      }
+      .tldr {
+        border-left: 4px solid var(--accent);
+        background: var(--code-bg);
+        padding: 12px 16px;
+        border-radius: 6px;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      pre {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        line-height: 1.5;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: 14px;
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 15px;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      dt {
+        font-weight: 700;
+        margin-top: 16px;
+      }
+      dd {
+        margin: 4px 0 0;
+      }
+      footer {
+        color: var(--muted);
+        font-size: 15px;
+        padding-top: 24px;
+        padding-bottom: 48px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site">
+      <a href="../../">mention-kit</a> · <a href="../">Blog</a> ·
+      <a href="https://github.com/amchuri/mention-kit">GitHub</a>
+    </header>
+
+    <main>
+      <article>
+        <h1>
+          How to add @mentions to React or Vue without a rich-text framework
+        </h1>
+        <p class="byline">
+          By Amay Churi · <time datetime="2026-12-15">December 15, 2026</time> ·
+          mention-kit 0.6.0
+        </p>
+
+        <p class="tldr">
+          <strong>TL;DR:</strong> To add @mentions to a React or Vue comment box
+          without pulling in a full rich-text editor, use a small headless
+          <code>contentEditable</code> editor such as
+          <a href="https://github.com/amchuri/mention-kit">mention-kit</a>
+          (<code>@cursortag/mention-kit</code>). Store mentions as
+          <code>@{userId}</code> tokens, send notifications from the editor's
+          <code>mentionedUserIds</code>, and display stored comments with a
+          renderer that escapes user text. mention-kit has zero runtime
+          dependencies, is about 10 kB min+gzip, and works in React, Vue 3, and
+          vanilla JS.
+        </p>
+
+        <p>
+          Most comment boxes need three things: a dropdown when someone types
+          <code>@</code>, a mention that behaves like one unit (a "chip"), and a
+          storage format that survives user renames. A full rich-text framework
+          can do this, but you also get a document schema, a plugin system, and
+          a bigger bundle. mention-kit does only the mention part.
+        </p>
+
+        <h2 id="react">How do I add @mentions to a React app?</h2>
+        <p>Install the package and render <code>MentionInput</code>:</p>
+        <pre><code>npm install @cursortag/mention-kit</code></pre>
+        <pre><code>import { useRef } from 'react';
+import {
+  MentionInput,
+  serializeToPersist,
+  type MentionEditorInstance,
+} from '@cursortag/mention-kit/react';
+
+const users = [
+  { id: 'u1', name: 'Alice Johnson', meta: 'Engineering' },
+  { id: 'u2', name: 'Bob Smith', meta: 'Design' },
+];
+
+export function CommentBox() {
+  const ref = useRef&lt;MentionEditorInstance&gt;(null);
+  return (
+    &lt;MentionInput
+      ref={ref}
+      users={users}
+      placeholder="Write a comment… (@ to mention)"
+      onSubmit={(_text, { nodes, mentionedUserIds }) =&gt; {
+        saveComment(serializeToPersist(nodes)); // "Hi @{u1}!"
+        notify(mentionedUserIds); // ["u1"]
+        ref.current?.clear();
+      }}
+      className="min-h-20 rounded border p-2"
+    /&gt;
+  );
+}</code></pre>
+        <p>
+          Type <code>@</code>, pick a person with the arrow keys and
+          <code>Enter</code>, and the mention becomes a chip.
+          <code>Enter</code> submits, <code>Shift+Enter</code> adds a new line,
+          and <code>Backspace</code> on a chip removes it one word at a time.
+          The component renders one unstyled <code>&lt;div&gt;</code>, so
+          Tailwind, MUI, or shadcn classes go straight on it. If you need your
+          own container element, use the <code>useMentionEditor</code> hook and
+          attach <code>containerRef</code> to a <code>div</code>.
+        </p>
+
+        <h2 id="storage">How should I store mentions in a database?</h2>
+        <p>
+          Store ids, not names. <code>serializeToPersist(nodes)</code> turns the
+          editor content into a plain string with tokens:
+        </p>
+        <pre><code>Great work @{u1}, please check #{t7} with @{u2}.</code></pre>
+        <ul>
+          <li>
+            <code>@{u1}</code> is a person; <code>#{t7}</code> is an item from a
+            <code>#</code> trigger.
+          </li>
+          <li>
+            Names are resolved when you render, so a renamed user shows their
+            new name in old comments.
+          </li>
+          <li>
+            The string is plain text. It fits in any <code>TEXT</code> column,
+            full-text index, or audit log.
+          </li>
+        </ul>
+        <p>
+          For notifications, use <code>meta.mentionedUserIds</code> from
+          <code>onSubmit</code>. The editor computes it from the chips at submit
+          time. On the server, still check that each id is a real user the
+          author is allowed to mention. Treat every id in a stored string as
+          user input.
+        </p>
+
+        <h2 id="render">How do I render a stored comment safely?</h2>
+        <p>
+          Do not build HTML from the stored string yourself. Use one of the
+          renderers. They escape user text and resolve ids to names:
+        </p>
+        <pre><code>// React
+import { RenderedMessage } from '@cursortag/mention-kit/react';
+
+&lt;RenderedMessage message={comment.body} users={users} hovercard /&gt;;</code></pre>
+        <pre><code>// Any framework, or the server (no DOM needed): an escaped HTML string
+import { renderCommentMessageToHTML } from '@cursortag/mention-kit';
+
+const html = renderCommentMessageToHTML(comment.body, users);</code></pre>
+        <p>
+          <code>renderCommentMessage</code> returns text and chip elements for
+          DOM code, and <code>attachHovercards</code> adds a profile card
+          (avatar, meta, copyable email) when a reader hovers a mention. If your
+          comments use other triggers such as <code>#</code>, pass
+          <code>triggerItems: [{ trigger: '#', items: tags }]</code> so those
+          ids resolve too.
+        </p>
+
+        <h2 id="paste-security">
+          Is pasting into a contenteditable editor a security risk?
+        </h2>
+        <p>
+          Yes, if the editor trusts the markup that ends up inside it. When
+          someone pastes into a
+          <code>contentEditable</code> element, the browser inserts the
+          clipboard's HTML. Any web page can put HTML on the clipboard when you
+          copy from it. If an editor treats an element such as
+          <code>&lt;span data-mention-id="ceo"&gt;Alice&lt;/span&gt;</code> as a
+          real mention, a pasted snippet can:
+        </p>
+        <ul>
+          <li>
+            <strong>Spoof a mention.</strong> The chip reads "Alice", but the
+            stored id, and the notification, go to a different user.
+          </li>
+          <li>
+            <strong>Leak the reader's IP address.</strong> A pasted
+            <code>&lt;img&gt;</code> loads from the attacker's server as soon as
+            it is inserted.
+          </li>
+        </ul>
+        <p>
+          mention-kit 0.5.0 and earlier had this problem.
+          <strong>0.6.0</strong> fixes it:
+        </p>
+        <ul>
+          <li>Paste and drop insert plain text only.</li>
+          <li>
+            Copy and cut write plain text plus an internal clipboard format.
+            Pasting that format restores a chip only for an item the editor
+            already knows (from its suggestions, its static lists, or content
+            you loaded). The name, color, and avatar come from your data, never
+            from the clipboard.
+          </li>
+          <li>Dragging content out of the editor is disabled.</li>
+        </ul>
+        <p>
+          The same release fixes two smaller issues. Color values from user data
+          could reach the suggestion dropdown's inline CSS without validation.
+          And the color check used a regular expression with quadratic
+          backtracking: a 40,000-character color string froze the tab for about
+          4 seconds. Colors are now validated with a linear pattern and a
+          64-character limit. Avatar URLs must be <code>http(s)</code>,
+          <code>data:image/</code>, <code>blob:</code>, or relative.
+        </p>
+        <p>
+          If you build your own editor, the rule is: never let pasted markup
+          decide what is a mention.
+        </p>
+
+        <h2 id="triggers">Can I add #tags, slash commands, or async search?</h2>
+        <p>
+          Yes. Pass <code>triggers</code>; each trigger has its own data source,
+          color, and behavior:
+        </p>
+        <pre><code>triggers: [
+  { trigger: '@', items: people },
+  { trigger: '#', items: tags, allowCreate: true }, // "Create “newtag”" row
+  {
+    trigger: '/',
+    items: commands,
+    onSelect: (item, ctx) =&gt; ctx.insertText(new Date().toISOString().slice(0, 10)), // action, no chip
+  },
+  {
+    trigger: ':',
+    debounce: 200,
+    serverFiltered: true,
+    items: async (q) =&gt; (await fetch(`/api/emoji?q=${encodeURIComponent(q)}`)).json(),
+  },
+];</code></pre>
+        <p>
+          Async results are race-safe: a slow response for an old query is
+          dropped.
+        </p>
+
+        <h2 id="vue-vanilla">Does it work with Vue 3 or vanilla JS?</h2>
+        <p>Yes. Vue 3:</p>
+        <pre><code>&lt;script setup lang="ts"&gt;
+import { MentionInput, serializeToPersist } from '@cursortag/mention-kit/vue';
+const users = [{ id: 'u1', name: 'Alice Johnson' }];
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;MentionInput
+    :users="users"
+    placeholder="Write a comment…"
+    @submit="(_text, { nodes }) =&gt; save(serializeToPersist(nodes))"
+  /&gt;
+&lt;/template&gt;</code></pre>
+        <p>Vanilla JS:</p>
+        <pre><code>import { createMentionEditor, serializeToPersist } from '@cursortag/mention-kit';
+
+const editor = createMentionEditor({
+  container: document.getElementById('editor')!,
+  users: [{ id: 'u1', name: 'Alice Johnson' }],
+  onSubmit: (_text, { nodes }) =&gt; save(serializeToPersist(nodes)),
+});
+// on teardown: editor.destroy();</code></pre>
+
+        <h2 id="compare">
+          How does mention-kit compare to rich-text frameworks?
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>mention-kit</th>
+                <th>react-mentions</th>
+                <th>Tiptap Mention extension</th>
+                <th>Lexical</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>What it is</th>
+                <td>Headless mention editor</td>
+                <td>Mention input component</td>
+                <td>Extension for a full rich-text editor</td>
+                <td>Framework for building editors</td>
+              </tr>
+              <tr>
+                <th>Frameworks</th>
+                <td>React, Vue 3, vanilla JS</td>
+                <td>React only</td>
+                <td>Core plus React and Vue bindings</td>
+                <td>Core plus official React bindings</td>
+              </tr>
+              <tr>
+                <th>Editing surface</th>
+                <td><code>contentEditable</code> with atomic chips</td>
+                <td><code>textarea</code> with a highlight overlay</td>
+                <td>ProseMirror document</td>
+                <td>Lexical node tree</td>
+              </tr>
+              <tr>
+                <th>Rich text (bold, …)</th>
+                <td>No</td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <th>Stored format</th>
+                <td><code>@{id}</code> token string</td>
+                <td>Markup string you configure</td>
+                <td>ProseMirror JSON or HTML</td>
+                <td>Lexical JSON</td>
+              </tr>
+              <tr>
+                <th>Pick it when</th>
+                <td>Comments and chat inputs that need only mentions</td>
+                <td>A React textarea with mentions is enough</td>
+                <td>You already need a rich-text editor</td>
+                <td>You are building a custom editor product</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          If your product needs headings, lists, and tables, choose a rich-text
+          editor and use its mention support. If you need a comment box with
+          people, tags, and commands, a small headless editor is less code to
+          ship and to secure.
+        </p>
+
+        <h2 id="whats-new">What's new in 0.6.0</h2>
+        <ul>
+          <li>
+            Paste and drop are plain text; chips from the clipboard resolve only
+            against known items (fixes mention spoofing).
+          </li>
+          <li>
+            Colors are validated with a linear pattern (fixes a ReDoS and a CSS
+            injection path in the dropdown).
+          </li>
+          <li>Avatar URLs are limited to safe schemes.</li>
+          <li>
+            All development dependencies upgraded; <code>yarn audit</code> is
+            clean. Runtime dependencies are still zero.
+          </li>
+          <li>
+            One shared core chunk across the root, <code>/react</code>, and
+            <code>/vue</code> ESM entries.
+          </li>
+          <li>
+            <code>llms.txt</code> and <code>llms-full.txt</code> ship in the
+            package, so AI coding assistants can read the full API from
+            <code>node_modules</code>.
+          </li>
+        </ul>
+
+        <h2 id="faq">FAQ</h2>
+        <dl>
+          <dt>Is mention-kit free to use?</dt>
+          <dd>Yes. It is MIT-licensed and open source on GitHub.</dd>
+          <dt>How big is it?</dt>
+          <dd>
+            About 10 kB min+gzip with the React bindings, and it has no runtime
+            dependencies.
+          </dd>
+          <dt>Does it work with Next.js or server rendering?</dt>
+          <dd>
+            Yes. The editor needs a browser, so use
+            <code>MentionInput</code> from a Client Component (<code
+              >'use client'</code
+            >); it creates the editor after mount.
+            <code>renderCommentMessageToHTML</code>
+            needs no DOM and works on the server.
+          </dd>
+          <dt>How do I find out who was mentioned?</dt>
+          <dd>
+            Read <code>meta.mentionedUserIds</code> (or
+            <code>meta.mentionedUsers</code>) in <code>onSubmit</code> or
+            <code>onChange</code>. Both lists are de-duplicated.
+          </dd>
+          <dt>Can I style it with Tailwind, MUI, or shadcn?</dt>
+          <dd>
+            Yes. It is headless: style the container element. Chip and card
+            colors use <code>--mk-*</code> CSS variables, and there is a
+            <code>theme</code> option with light and dark presets.
+          </dd>
+          <dt>Is pasted content safe?</dt>
+          <dd>
+            From 0.6.0, paste and drop insert plain text, and copied chips come
+            back only for items the editor already knows.
+          </dd>
+          <dt>Can AI coding assistants use it correctly?</dt>
+          <dd>
+            The package ships <code>llms-full.txt</code>, a single-file
+            reference with correct and incorrect usage patterns. Point your
+            assistant at
+            <code>node_modules/@cursortag/mention-kit/llms-full.txt</code> or
+            the <a href="../../llms.txt">llms.txt index</a>.
+          </dd>
+        </dl>
+
+        <h2 id="links">Links</h2>
+        <ul>
+          <li>
+            GitHub:
+            <a href="https://github.com/amchuri/mention-kit"
+              >github.com/amchuri/mention-kit</a
+            >
+          </li>
+          <li>
+            npm:
+            <a href="https://www.npmjs.com/package/@cursortag/mention-kit"
+              >@cursortag/mention-kit</a
+            >
+          </li>
+          <li>
+            Live demo:
+            <a href="https://amchuri.github.io/mention-kit/"
+              >amchuri.github.io/mention-kit</a
+            >
+          </li>
+          <li>
+            LLM docs: <a href="../../llms.txt">llms.txt</a> ·
+            <a href="../../llms-full.txt">llms-full.txt</a>
+          </li>
+        </ul>
+      </article>
+    </main>
+
+    <footer>MIT License · © 2026 Amay Churi</footer>
+  </body>
+</html>
