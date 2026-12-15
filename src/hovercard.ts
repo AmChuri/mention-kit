@@ -28,6 +28,7 @@ import {
   deriveColor,
   initials,
   safeCSSColor,
+  safeImageSrc,
   type MentionUser,
 } from './mention-editor';
 import { applyTheme, type MentionTheme } from './theme';
@@ -111,9 +112,10 @@ const buildAvatar = (user: MentionUser): HTMLElement => {
     'overflow:hidden',
     'user-select:none',
   ].join(';');
-  if (user.avatar) {
+  const avatarSrc = safeImageSrc(user.avatar);
+  if (avatarSrc) {
     const img = document.createElement('img');
-    img.src = user.avatar;
+    img.src = avatarSrc;
     img.alt = '';
     img.style.cssText = 'width:100%;height:100%;object-fit:cover;';
     av.appendChild(img);

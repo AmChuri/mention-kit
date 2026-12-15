@@ -115,7 +115,10 @@ describe('chip rendering', () => {
     const chip = editable.querySelector('[data-mention-id]') as HTMLElement;
     expect(chip.getAttribute('data-mention-color')).toBe('#7c3aed');
     // Color is now themeable — the user color is the var() fallback.
-    expect(chip.style.color).toBe('var(--mk-chip-text,#7c3aed)');
+    // DOM implementations differ on whitespace inside var().
+    expect(chip.style.color.replace(/\s/g, '')).toBe(
+      'var(--mk-chip-text,#7c3aed)',
+    );
     editor.destroy();
   });
 
