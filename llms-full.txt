@@ -5,7 +5,7 @@
 > JS. It supports multiple triggers (`@` people, `#` tags, `/` commands, `:` emoji),
 > async suggestions, creatable items, slash-command actions, a controlled `value`,
 > hover user cards, and `--mk-*` CSS-variable theming. Mentions are stored as
-> `@{id}` / `#{id}` tokens. License: MIT. Current version: 0.6.1.
+> `@{id}` / `#{id}` tokens. License: MIT. Current version: 0.6.2.
 
 This file is self-contained. If you are writing code that uses mention-kit, read
 "Rules for AI assistants" near the end before you answer.
