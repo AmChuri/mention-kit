@@ -10,6 +10,10 @@ export default defineConfig({
     react(),
   ],
   resolve: {
+    // The aliases below point at ../src, outside this package. Resolve the
+    // frameworks from demo/node_modules: CI installs only the demo's deps, and
+    // without this Vite stubs `react` as an optional peer of the root package.
+    dedupe: ['react', 'react-dom', 'vue'],
     alias: {
       '@cursortag/mention-kit/react': resolve(__dirname, '../src/react.tsx'),
       '@cursortag/mention-kit/vue': resolve(__dirname, '../src/vue.ts'),
