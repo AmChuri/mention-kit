@@ -1,6 +1,6 @@
 {
   "name": "@cursortag/mention-kit",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Headless, zero-dependency TypeScript @mention editor for React, Vue 3, and vanilla JS: contentEditable chips, multiple triggers (@ # / :), async search, safe rendering, and hovercards.",
   "author": "Amay Churi",
   "license": "MIT",

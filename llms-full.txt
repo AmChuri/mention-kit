@@ -5,7 +5,7 @@
 > JS. It supports multiple triggers (`@` people, `#` tags, `/` commands, `:` emoji),
 > async suggestions, creatable items, slash-command actions, a controlled `value`,
 > hover user cards, and `--mk-*` CSS-variable theming. Mentions are stored as
-> `@{id}` / `#{id}` tokens. License: MIT. Current version: 0.6.0.
+> `@{id}` / `#{id}` tokens. License: MIT. Current version: 0.6.1.
 
 This file is self-contained. If you are writing code that uses mention-kit, read
 "Rules for AI assistants" near the end before you answer.
@@ -77,7 +77,7 @@ type EditorNode = TextNode | MentionNode;
 
 interface EditorCallbackMeta {
   nodes: EditorNode[]; // full document
-  mentionedUsers: MentionUser[]; // de-duplicated
+  mentionedUsers: MentionUser[]; // de-duplicated; full items (avatar, meta, custom fields)
   mentionedUserIds: string[]; // de-duplicated ids
 }
 
@@ -506,6 +506,10 @@ ARIA: the editable has `role="textbox"`, `aria-multiline="true"`,
 `aria-autocomplete="list"`, `aria-label` (= placeholder), and, while open,
 `aria-expanded`, `aria-controls`, `aria-activedescendant`. The dropdown is
 `role="listbox"` with `role="option"` rows.
+
+IME (Chinese, Japanese, Korean, …): the editor does not process input while a
+composition is active, and keys that confirm a candidate (including `Enter`)
+are left to the input method. Since 0.6.1.
 
 ## 14. Security behavior (0.6.0+)
 
