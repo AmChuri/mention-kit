@@ -687,6 +687,8 @@ Without `onSubmit`, `Enter` inserts a new line.
 
 The editor uses the ARIA combobox pattern. The editable has `role="textbox"`, `aria-multiline`, and `aria-autocomplete="list"`. While the dropdown is open it sets `aria-expanded`, `aria-controls`, and `aria-activedescendant`. The dropdown is a `role="listbox"` with `role="option"` rows. The placeholder is also the editable's `aria-label`.
 
+Input methods (IME) for Chinese, Japanese, Korean, and other languages work normally: the editor waits for a composition to finish before it updates, and the `Enter` that confirms a candidate never submits or picks a suggestion.
+
 ### Types
 
 ```ts

@@ -543,6 +543,14 @@ export const initials = (name: string): string =>
     .slice(0, 2)
     .toUpperCase();
 
+/**
+ * The full item behind each chip this module built. The DOM only carries id /
+ * name / colour attributes, so without this every re-render (which happens on
+ * each keystroke) would drop `avatar`, `meta`, `email`, and custom fields.
+ * @internal
+ */
+const chipItems = new WeakMap<Element, MentionUser>();
+
 const isChip = (node: Node | null): node is HTMLElement =>
   !!node && (node as HTMLElement).hasAttribute?.(A_ID);
 
@@ -640,6 +648,7 @@ const buildChip = (
   chip.appendChild(chipLeading(c, user.name, trigger, user.avatar));
   chip.appendChild(document.createComment('')); // selection boundary
   chip.appendChild(document.createTextNode(displayName));
+  chipItems.set(chip, user);
   return chip;
 };
 
@@ -655,7 +664,9 @@ const rebuildChipInner = (
   const trigger = chip.getAttribute(A_TRIGGER) ?? '@';
   chip.setAttribute(A_DISPLAY, displayName);
   chip.innerHTML = '';
-  chip.appendChild(chipLeading(color, userName, trigger));
+  chip.appendChild(
+    chipLeading(color, userName, trigger, chipItems.get(chip)?.avatar),
+  );
   chip.appendChild(document.createComment(''));
   chip.appendChild(document.createTextNode(displayName));
 };
@@ -676,6 +687,9 @@ const domToNodes = (
       nodes.push({
         type: 'mention',
         user: {
+          // Full item when we built this chip; attributes win for the fields
+          // the chip actually shows.
+          ...chipItems.get(child),
           id: child.getAttribute(A_ID)!,
           name: child.getAttribute(A_NAME) ?? '',
           color:
@@ -1794,7 +1808,36 @@ export const createMentionEditor = (
 
   // ── Input ─────────────────────────────────────────────────────────────────────
 
-  const onInput = (): void => {
+  // ── IME composition ───────────────────────────────────────────────────────────
+  // While an input method (Chinese, Japanese, Korean, …) is composing, the
+  // browser owns the text node being edited. Re-rendering it mid-composition
+  // cancels or garbles the candidate, so input handling waits for the end.
+
+  let composing = false;
+  let compositionFlush: ReturnType<typeof setTimeout> | undefined;
+
+  const onCompositionStart = (): void => {
+    composing = true;
+    if (compositionFlush) clearTimeout(compositionFlush);
+    compositionFlush = undefined;
+  };
+
+  const onCompositionEnd = (): void => {
+    composing = false;
+    // Firefox sends one more `input` after `compositionend`; Chrome sent its
+    // last one before. Process once: whichever comes first clears the timer.
+    compositionFlush = setTimeout(() => {
+      compositionFlush = undefined;
+      onInput();
+    }, 0);
+  };
+
+  const onInput = (e?: Event): void => {
+    if (composing || (e as InputEvent | undefined)?.isComposing) return;
+    if (compositionFlush) {
+      clearTimeout(compositionFlush);
+      compositionFlush = undefined;
+    }
     const caret = getCaretOffset(editable);
     const nodes = domToNodes(editable, palette);
     nodesToDom(editable, nodes, palette);
@@ -1841,6 +1884,10 @@ export const createMentionEditor = (
   // ── Keydown ───────────────────────────────────────────────────────────────────
 
   const onKeyDown = (e: KeyboardEvent): void => {
+    // Keys that confirm or edit an IME candidate (Enter, arrows, Backspace)
+    // belong to the input method. Safari reports keyCode 229 for the Enter
+    // that ends a composition, after `compositionend`.
+    if (composing || e.isComposing || e.keyCode === 229) return;
     // Dropdown navigation — over the currently displayed (possibly async) items
     if (mentionQuery !== null && dropdown && activeTrigger) {
       if (e.key === 'ArrowDown') {
@@ -2119,6 +2166,8 @@ export const createMentionEditor = (
   editable.addEventListener('paste', onPaste);
   editable.addEventListener('drop', onDrop);
   editable.addEventListener('dragstart', onDragStart);
+  editable.addEventListener('compositionstart', onCompositionStart);
+  editable.addEventListener('compositionend', onCompositionEnd);
   editable.addEventListener('input', onInput);
   editable.addEventListener('keydown', onKeyDown);
   editable.addEventListener('focus', handleFocus);
@@ -2170,6 +2219,9 @@ export const createMentionEditor = (
     editable.removeEventListener('paste', onPaste);
     editable.removeEventListener('drop', onDrop);
     editable.removeEventListener('dragstart', onDragStart);
+    editable.removeEventListener('compositionstart', onCompositionStart);
+    editable.removeEventListener('compositionend', onCompositionEnd);
+    if (compositionFlush) clearTimeout(compositionFlush);
     editable.removeEventListener('input', onInput);
     editable.removeEventListener('keydown', onKeyDown);
     editable.removeEventListener('focus', handleFocus);

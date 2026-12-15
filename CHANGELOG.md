@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-15
+
+### Fixed
+
+- **Chip avatars disappeared after the next keystroke.** The editor re-renders chips on every input from their DOM attributes, which carried only id, name, and color. Chips now keep their full item, so the avatar stays, and `getNodes()`, `meta.nodes`, and `meta.mentionedUsers` include every field you passed (`avatar`, `meta`, `email`, `details`, custom fields). Shortening a chip with Backspace also keeps its avatar.
+- **IME input (Chinese, Japanese, Korean, …) broke while composing.** The editor re-rendered the text mid-composition, which cancelled or garbled the candidate, and the `Enter` that confirms a candidate submitted the comment or picked a suggestion. The editor now waits for `compositionend` before it processes input (once, in both the Chrome and Firefox event orders), and ignores keys that belong to the input method (`isComposing`, and Safari's `keyCode` 229).
+- 12 new tests (225 total).
+
 ## [0.6.0] - 2026-12-15
 
 ### Security
